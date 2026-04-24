@@ -1,0 +1,986 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>✨ My Personal DJ ✨</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&family=Quicksand:wght@400;500;600&display=swap" rel="stylesheet">
+
+    <!-- Leaflet für OpenStreetMap! 🗺️ -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+    <!-- QR-Code Generator! 📱 -->
+    <script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
+
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Quicksand', sans-serif;
+            min-height: 100vh;
+            overflow-y: auto;
+            overflow-x: hidden;
+            /* Der Hintergrund ändert sich je nach Stimmung! 🎨 */
+            background: linear-gradient(135deg, #B4D4FF, #D4B4FF, #FFB4D4);
+            background-size: 400% 400%;
+            background-attachment: fixed;
+            animation: gradientShift 15s ease infinite;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            position: relative;
+            padding: 40px 20px;
+            transition: background 1s ease; /* Sanfter Farbwechsel! */
+        }
+
+        @keyframes gradientShift {
+            0% { background-position: 0% 50%; }
+            50% { background-position: 100% 50%; }
+            100% { background-position: 0% 50%; }
+        }
+
+        /* Container für alles! */
+        .container {
+            position: relative;
+            z-index: 10;
+            width: 90%;
+            max-width: 800px;
+        }
+
+        /* Schwebende Motive im Hintergrund - ändern sich je nach Stimmung! ✨ */
+        .floating-element {
+            position: fixed;
+            font-size: 2rem;
+            animation: floatAround 15s ease-in-out infinite;
+            pointer-events: none;
+            opacity: 0.6;
+            z-index: 1;
+        }
+
+        @keyframes floatAround {
+            0%, 100% {
+                transform: translateY(0px) translateX(0px) rotate(0deg);
+            }
+            25% {
+                transform: translateY(-30px) translateX(20px) rotate(90deg);
+            }
+            50% {
+                transform: translateY(-10px) translateX(-15px) rotate(180deg);
+            }
+            75% {
+                transform: translateY(-40px) translateX(25px) rotate(270deg);
+            }
+        }
+
+        .floating-element:nth-child(1) { left: 10%; top: 15%; animation-delay: 0s; }
+        .floating-element:nth-child(2) { right: 15%; top: 25%; animation-delay: 2s; }
+        .floating-element:nth-child(3) { left: 20%; bottom: 20%; animation-delay: 4s; }
+        .floating-element:nth-child(4) { right: 10%; bottom: 30%; animation-delay: 6s; }
+        .floating-element:nth-child(5) { left: 50%; top: 10%; animation-delay: 8s; }
+
+        /* Die Stimmungsauswahl - hier startest du! 😊 */
+        .mood-selection {
+            background: rgba(255, 255, 255, 0.3);
+            backdrop-filter: blur(20px);
+            border-radius: 40px;
+            border: 2px solid rgba(255, 255, 255, 0.5);
+            padding: 40px;
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.1);
+        }
+
+        .mood-title {
+            font-family: 'Fredoka', sans-serif;
+            font-size: 2.5rem;
+            font-weight: 700;
+            text-align: center;
+            margin-bottom: 20px;
+            color: white;
+            text-shadow: 0 2px 10px rgba(0, 0, 0, 0.2);
+        }
+
+        .mood-subtitle {
+            text-align: center;
+            font-size: 1.2rem;
+            color: rgba(255, 255, 255, 0.9);
+            margin-bottom: 40px;
+            font-weight: 500;
+        }
+
+        /* Die Stimmungs-Karten! 🎴 */
+        .mood-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+            gap: 20px;
+            margin-bottom: 20px;
+        }
+
+        .mood-card {
+            background: rgba(255, 255, 255, 0.4);
+            backdrop-filter: blur(10px);
+            border: 2px solid rgba(255, 255, 255, 0.6);
+            border-radius: 25px;
+            padding: 30px 20px;
+            text-align: center;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.1);
+        }
+
+        .mood-card:hover {
+            transform: translateY(-10px) scale(1.05);
+            box-shadow: 0 8px 30px rgba(0, 0, 0, 0.2);
+            border-color: white;
+        }
+
+        .mood-emoji {
+            font-size: 3rem;
+            display: block;
+            margin-bottom: 15px;
+        }
+
+        .mood-label {
+            font-family: 'Fredoka', sans-serif;
+            font-size: 1.2rem;
+            font-weight: 600;
+            color: rgba(45, 45, 58, 0.9);
+        }
+
+        /* Der DJ-Player (wird nach Stimmungswahl gezeigt!) 🎵 */
+        .dj-player {
+            display: none; /* Erst unsichtbar! */
+            background: rgba(255, 255, 255, 0.25);
+            backdrop-filter: blur(20px);
+            border-radius: 40px;
+            border: 2px solid rgba(255, 255, 255, 0.4);
+            padding: 40px;
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.1);
+            animation: fadeIn 0.5s ease;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(20px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .back-button {
+            background: rgba(255, 255, 255, 0.5);
+            border: 2px solid rgba(255, 255, 255, 0.7);
+            border-radius: 50px;
+            padding: 12px 25px;
+            font-family: 'Fredoka', sans-serif;
+            font-size: 1rem;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            margin-bottom: 20px;
+        }
+
+        .back-button:hover {
+            background: rgba(255, 255, 255, 0.8);
+            transform: scale(1.05);
+        }
+
+        .player-title {
+            font-family: 'Fredoka', sans-serif;
+            font-size: 2.5rem;
+            font-weight: 700;
+            text-align: center;
+            margin-bottom: 30px;
+            color: white;
+            text-shadow: 0 2px 10px rgba(0, 0, 0, 0.2);
+        }
+
+        .mood-info {
+            background: rgba(255, 255, 255, 0.4);
+            backdrop-filter: blur(10px);
+            padding: 20px;
+            border-radius: 25px;
+            margin-bottom: 25px;
+            text-align: center;
+            border: 1px solid rgba(255, 255, 255, 0.5);
+        }
+
+        .mood-info-text {
+            font-family: 'Fredoka', sans-serif;
+            font-size: 1.3rem;
+            color: rgba(45, 45, 58, 0.9);
+            font-weight: 600;
+        }
+
+        /* Der tanzende Equalizer! 🎶 */
+        .equalizer {
+            display: flex;
+            gap: 6px;
+            justify-content: center;
+            align-items: flex-end;
+            height: 50px;
+            margin: 20px 0;
+        }
+
+        .eq-bar {
+            width: 8px;
+            background: linear-gradient(to top, rgba(255, 255, 255, 0.6), rgba(255, 255, 255, 0.9));
+            border-radius: 10px;
+            animation: equalize 0.8s ease-in-out infinite;
+        }
+
+        .eq-bar:nth-child(1) { animation-delay: 0s; }
+        .eq-bar:nth-child(2) { animation-delay: 0.1s; }
+        .eq-bar:nth-child(3) { animation-delay: 0.2s; }
+        .eq-bar:nth-child(4) { animation-delay: 0.3s; }
+        .eq-bar:nth-child(5) { animation-delay: 0.2s; }
+        .eq-bar:nth-child(6) { animation-delay: 0.1s; }
+        .eq-bar:nth-child(7) { animation-delay: 0s; }
+
+        @keyframes equalize {
+            0%, 100% { height: 15%; }
+            50% { height: 90%; }
+        }
+
+        .spotify-hint {
+            text-align: center;
+            color: white;
+            font-family: 'Fredoka', sans-serif;
+            font-size: 1.1rem;
+            margin: 20px 0;
+            text-shadow: 0 2px 5px rgba(0, 0, 0, 0.2);
+        }
+
+        /* Der Spotify-Player! 🎵 */
+        .spotify-container {
+            margin-top: 25px;
+            border-radius: 20px;
+            overflow: hidden;
+            box-shadow: 0 8px 30px rgba(0, 0, 0, 0.2);
+            border: 2px solid rgba(255, 255, 255, 0.3);
+        }
+
+        .spotify-container iframe {
+            width: 100%;
+            border: none;
+            display: block;
+        }
+
+        /* Kleine Funkel-Effekte beim Klicken! ✨ */
+        @keyframes sparkle {
+            0%, 100% {
+                opacity: 0;
+                transform: scale(0) rotate(0deg);
+            }
+            50% {
+                opacity: 1;
+                transform: scale(1) rotate(180deg);
+            }
+        }
+
+        /* Die Standort-Box mit Eingabe und Karte! 📍🗺️ */
+        .location-box {
+            background: rgba(255, 255, 255, 0.3);
+            backdrop-filter: blur(15px);
+            border: 2px solid rgba(255, 255, 255, 0.5);
+            border-radius: 25px;
+            padding: 20px;
+            margin-bottom: 25px;
+            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.1);
+        }
+
+        .location-input-container {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 15px;
+            align-items: center;
+        }
+
+        .location-input {
+            flex: 1;
+            padding: 12px 20px;
+            border-radius: 20px;
+            border: 2px solid rgba(255, 255, 255, 0.5);
+            background: rgba(255, 255, 255, 0.4);
+            backdrop-filter: blur(10px);
+            font-family: 'Quicksand', sans-serif;
+            font-size: 1rem;
+            font-weight: 600;
+            color: rgba(45, 45, 58, 0.9);
+            outline: none;
+            transition: all 0.3s ease;
+        }
+
+        .location-input::placeholder {
+            color: rgba(45, 45, 58, 0.5);
+        }
+
+        .location-input:focus {
+            border-color: rgba(255, 255, 255, 0.8);
+            background: rgba(255, 255, 255, 0.5);
+        }
+
+        .location-button {
+            padding: 12px 25px;
+            border-radius: 20px;
+            border: none;
+            background: linear-gradient(135deg, rgba(180, 212, 255, 0.8), rgba(212, 180, 255, 0.8));
+            font-family: 'Fredoka', sans-serif;
+            font-size: 1rem;
+            font-weight: 600;
+            color: white;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.1);
+        }
+
+        .location-button:hover {
+            transform: scale(1.05);
+            box-shadow: 0 6px 20px rgba(0, 0, 0, 0.15);
+        }
+
+        .location-text {
+            font-family: 'Fredoka', sans-serif;
+            font-size: 1.1rem;
+            color: white;
+            font-weight: 600;
+            text-shadow: 0 2px 5px rgba(0, 0, 0, 0.2);
+            text-align: center;
+            margin-bottom: 15px;
+        }
+
+        .location-icon {
+            margin-right: 8px;
+        }
+
+        /* Die OpenStreetMap Karte! 🗺️ */
+        .map-container {
+            width: 100%;
+            height: 250px;
+            border-radius: 15px;
+            overflow: hidden;
+            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.2);
+            border: 2px solid rgba(255, 255, 255, 0.4);
+        }
+
+        #map, #mapPlayer {
+            width: 100%;
+            height: 100%;
+        }
+
+        /* Wetter-Auswahl Buttons! 🌦️ */
+        .weather-selector {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 15px;
+            justify-content: center;
+            flex-wrap: wrap;
+        }
+
+        .weather-btn {
+            padding: 10px 20px;
+            border-radius: 20px;
+            border: 2px solid rgba(255, 255, 255, 0.5);
+            background: rgba(255, 255, 255, 0.3);
+            backdrop-filter: blur(10px);
+            font-family: 'Fredoka', sans-serif;
+            font-size: 1rem;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            color: white;
+            text-shadow: 0 2px 5px rgba(0, 0, 0, 0.2);
+        }
+
+        .weather-btn:hover {
+            transform: scale(1.05);
+            background: rgba(255, 255, 255, 0.4);
+        }
+
+        .weather-btn.active {
+            background: linear-gradient(135deg, rgba(180, 212, 255, 0.8), rgba(212, 180, 255, 0.8));
+            border-color: white;
+            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.2);
+        }
+
+        /* Wetter-Overlay auf der Karte! 🌦️ */
+        .weather-overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            pointer-events: none;
+            z-index: 400;
+        }
+
+        /* Regen-Effekt! 🌧️ */
+        .rain {
+            width: 3px; /* Breiter! */
+            height: 30px; /* Länger! */
+            background: linear-gradient(to bottom, transparent, rgba(100, 150, 200, 0.8)); /* Dunkler und sichtbarer! */
+            position: absolute;
+            animation: rain-fall 1s linear infinite;
+            box-shadow: 0 0 2px rgba(174, 194, 224, 0.6); /* Leichter Schatten für mehr Sichtbarkeit! */
+        }
+
+        @keyframes rain-fall {
+            0% {
+                top: -30px;
+                opacity: 0;
+            }
+            10% {
+                opacity: 0.9; /* Höhere Opazität! */
+            }
+            100% {
+                top: 100%;
+                opacity: 0.7; /* Sichtbarer beim Fallen! */
+            }
+        }
+
+        /* Schnee-Effekt! ❄️ */
+        .snow {
+            width: 8px;
+            height: 8px;
+            background: white;
+            border-radius: 50%;
+            position: absolute;
+            animation: snow-fall 3s linear infinite;
+            box-shadow: 0 0 5px rgba(255, 255, 255, 0.8);
+        }
+
+        @keyframes snow-fall {
+            0% {
+                top: -10px;
+                opacity: 0;
+            }
+            10% {
+                opacity: 1;
+            }
+            100% {
+                top: 100%;
+                opacity: 0.8;
+            }
+        }
+
+        /* Pulsierender Sonnen-Effekt! ☀️ */
+        @keyframes pulse {
+            0%, 100% {
+                transform: scale(1);
+                opacity: 0.3;
+            }
+            50% {
+                transform: scale(1.2);
+                opacity: 0.5;
+            }
+        }
+
+        /* Der QR-Code unten rechts! 📱 */
+        .qr-container {
+            position: fixed;
+            bottom: 20px;
+            right: 20px;
+            background: rgba(255, 255, 255, 0.3);
+            backdrop-filter: blur(15px);
+            border: 2px solid rgba(255, 255, 255, 0.5);
+            border-radius: 20px;
+            padding: 20px;
+            box-shadow: 0 8px 25px rgba(0, 0, 0, 0.15);
+            text-align: center;
+            z-index: 1000;
+        }
+
+        .qr-title {
+            font-family: 'Fredoka', sans-serif;
+            font-size: 0.9rem;
+            color: white;
+            font-weight: 600;
+            margin-bottom: 10px;
+            text-shadow: 0 2px 5px rgba(0, 0, 0, 0.2);
+        }
+
+        #qrcode {
+            background: white;
+            padding: 10px;
+            border-radius: 10px;
+            display: inline-block;
+        }
+
+        /* Versteckt = nicht sichtbar! */
+        .hidden {
+            display: none !important;
+        }
+    </style>
+</head>
+<body id="body">
+    <!-- Schwebende Motive - ändern sich je nach Stimmung! ✨ -->
+    <div class="floating-element" id="float1">🌸</div>
+    <div class="floating-element" id="float2">🌸</div>
+    <div class="floating-element" id="float3">🌺</div>
+    <div class="floating-element" id="float4">🌺</div>
+    <div class="floating-element" id="float5">✨</div>
+
+    <div class="container">
+        <!-- SCHRITT 1: Wähle deine Stimmung! 😊 -->
+        <div class="mood-selection" id="moodSelection">
+            <!-- Dein Standort mit Eingabe und Karte! 📍🗺️ -->
+            <div class="location-box" id="locationBox">
+                <div class="location-input-container">
+                    <input type="text"
+                           class="location-input"
+                           id="locationInput"
+                           placeholder="Deine Stadt eingeben... z.B. Berlin">
+                    <button class="location-button" onclick="searchLocation()">📍 Suchen</button>
+                </div>
+                <div class="location-text">
+                    <span class="location-icon">📍</span>
+                    <span id="locationText">Gib deine Stadt ein! 🌍</span>
+                </div>
+
+                <!-- Wetter-Auswahl! 🌦️ -->
+                <div class="weather-selector">
+                    <button class="weather-btn" onclick="setWeather('sun')">☀️ Sonne</button>
+                    <button class="weather-btn" onclick="setWeather('clouds')">☁️ Wolken</button>
+                    <button class="weather-btn" onclick="setWeather('rain')">🌧️ Regen</button>
+                    <button class="weather-btn" onclick="setWeather('snow')">❄️ Schnee</button>
+                </div>
+
+                <div class="map-container" style="position: relative;">
+                    <div id="map"></div>
+                    <div id="weatherOverlay" class="weather-overlay"></div>
+                </div>
+            </div>
+
+            <h1 class="mood-title">✨ My Personal DJ ✨</h1>
+            <p class="mood-subtitle">Wie fühlst du dich gerade? 💭</p>
+
+            <div class="mood-grid">
+                <div class="mood-card" onclick="selectMood('tired')">
+                    <span class="mood-emoji">😴</span>
+                    <span class="mood-label">Müde</span>
+                </div>
+                <div class="mood-card" onclick="selectMood('excited')">
+                    <span class="mood-emoji">🤩</span>
+                    <span class="mood-label">Aufgeregt</span>
+                </div>
+                <div class="mood-card" onclick="selectMood('angry')">
+                    <span class="mood-emoji">😤</span>
+                    <span class="mood-label">Wütend</span>
+                </div>
+                <div class="mood-card" onclick="selectMood('sad')">
+                    <span class="mood-emoji">😢</span>
+                    <span class="mood-label">Traurig</span>
+                </div>
+                <div class="mood-card" onclick="selectMood('happy')">
+                    <span class="mood-emoji">😊</span>
+                    <span class="mood-label">Fröhlich</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- SCHRITT 2: Dein DJ-Player! 🎵 -->
+        <div class="dj-player" id="djPlayer">
+            <button class="back-button" onclick="goBack()">← Zurück zur Stimmung</button>
+
+            <!-- Dein Standort mit Karte! 📍🗺️ -->
+            <div class="location-box" id="locationBoxPlayer">
+                <div class="location-text">
+                    <span class="location-icon">📍</span>
+                    <span id="locationTextPlayer">Dein Standort! 🌍</span>
+                </div>
+
+                <!-- Wetter-Auswahl! 🌦️ -->
+                <div class="weather-selector">
+                    <button class="weather-btn" onclick="setWeather('sun')">☀️ Sonne</button>
+                    <button class="weather-btn" onclick="setWeather('clouds')">☁️ Wolken</button>
+                    <button class="weather-btn" onclick="setWeather('rain')">🌧️ Regen</button>
+                    <button class="weather-btn" onclick="setWeather('snow')">❄️ Schnee</button>
+                </div>
+
+                <div class="map-container" style="position: relative;">
+                    <div id="mapPlayer"></div>
+                    <div id="weatherOverlayPlayer" class="weather-overlay"></div>
+                </div>
+            </div>
+
+            <h1 class="player-title" id="playerTitle">🎵 Dein DJ 🎵</h1>
+
+            <div class="mood-info">
+                <p class="mood-info-text" id="moodText">Perfekt für deine Stimmung! 💫</p>
+            </div>
+
+            <!-- Der tanzende Equalizer! 🎶 -->
+            <div class="equalizer">
+                <div class="eq-bar"></div>
+                <div class="eq-bar"></div>
+                <div class="eq-bar"></div>
+                <div class="eq-bar"></div>
+                <div class="eq-bar"></div>
+                <div class="eq-bar"></div>
+                <div class="eq-bar"></div>
+            </div>
+
+            <p class="spotify-hint">Drück auf ▶️ im Spotify-Player! 👇✨</p>
+
+            <!-- Hier spielt deine Musik! 🎵 -->
+            <div class="spotify-container">
+                <iframe
+                    id="spotifyPlayer"
+                    style="border-radius: 20px"
+                    src=""
+                    width="100%"
+                    height="352"
+                    frameBorder="0"
+                    allowfullscreen=""
+                    allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture"
+                    loading="lazy">
+                </iframe>
+            </div>
+        </div>
+    </div>
+
+    <!-- QR-Code zum Scannen! 📱 -->
+    <div class="qr-container">
+        <div class="qr-title">📱 Auf dem Handy öffnen!</div>
+        <div id="qrcode"></div>
+    </div>
+
+    <script>
+        // Hier speichern wir alle Stimmungen mit Farben, Motiven und Songs! 🎨
+        const moods = {
+            tired: {
+                name: '😴 Müde & Entspannt',
+                text: 'Chillige Vibes für deine Ruhe-Zeit 💜',
+                // Dunkel lila und dunkel grün für Müdigkeit!
+                colors: ['#4A148C', '#1B5E20', '#311B92'],
+                motives: ['😴', '💤', '🌙', '⭐', '🌃'],
+                // Entspannende Playlist!
+                spotify: 'https://open.spotify.com/embed/playlist/37i9dQZF1DWZd79rJ6a7lp?utm_source=generator'
+            },
+            excited: {
+                name: '🤩 Aufgeregt & Energiegeladen',
+                text: 'NEON VIBES! Zeit für Action! ⚡',
+                // Neon-Farben für Aufregung!
+                colors: ['#FF00FF', '#00FFFF', '#FFFF00', '#FF0080'],
+                motives: ['⚡', '🔥', '💥', '🚀', '✨'],
+                // Energiegeladene Playlist!
+                spotify: 'https://open.spotify.com/embed/playlist/37i9dQZF1DX0XUsuxWHRQd?utm_source=generator'
+            },
+            angry: {
+                name: '😤 Wütend & Kraftvoll',
+                text: 'Power-Musik für starke Gefühle! 🔥',
+                // Rottöne für Wut!
+                colors: ['#B71C1C', '#D32F2F', '#C62828', '#FF5252'],
+                motives: ['🔥', '💢', '💥', '⚡', '👊'],
+                // Kraftvolle Playlist!
+                spotify: 'https://open.spotify.com/embed/playlist/37i9dQZF1DX1s9knjP51Oa?utm_source=generator'
+            },
+            sad: {
+                name: '😢 Traurig & Nachdenklich',
+                text: 'Musik, die dich versteht 💙',
+                // Dunkle Blautöne für Trauer!
+                colors: ['#0D47A1', '#1565C0', '#01579B', '#1A237E'],
+                motives: ['💧', '🌧️', '😢', '💙', '🌊'],
+                // Deine persönliche Playlist! 💙✨
+                spotify: 'https://open.spotify.com/embed/playlist/4gagJUgWEUf64gbIEeunYy?utm_source=generator'
+            },
+            happy: {
+                name: '😊 Fröhlich & Glücklich',
+                text: 'Happy Vibes! Let\'s goooo! 🌈',
+                // Gelb, Orange, Hellgrün und Rosa für Fröhlichkeit!
+                colors: ['#FFD700', '#FFA500', '#90EE90', '#FFB6C1'],
+                motives: ['🌈', '🌻', '🌺', '🦋', '☀️'],
+                // Fröhliche Playlist!
+                spotify: 'https://open.spotify.com/embed/playlist/37i9dQZF1DXdPec7aLTmlC?utm_source=generator'
+            }
+        };
+
+        // Diese Funktion wird aufgerufen, wenn du eine Stimmung wählst! 🎯
+        function selectMood(moodKey) {
+            const mood = moods[moodKey];
+
+            // Verstecke die Auswahl, zeige den Player!
+            document.getElementById('moodSelection').classList.add('hidden');
+            document.getElementById('djPlayer').style.display = 'block';
+
+            // Ändere die Hintergrundfarben! 🎨
+            const body = document.getElementById('body');
+            body.style.background = `linear-gradient(135deg, ${mood.colors.join(', ')})`;
+
+            // Ändere die schwebenden Motive! ✨
+            const floats = [
+                document.getElementById('float1'),
+                document.getElementById('float2'),
+                document.getElementById('float3'),
+                document.getElementById('float4'),
+                document.getElementById('float5')
+            ];
+            floats.forEach((float, index) => {
+                float.textContent = mood.motives[index];
+            });
+
+            // Ändere die Texte!
+            document.getElementById('playerTitle').textContent = mood.name;
+            document.getElementById('moodText').textContent = mood.text;
+
+            // Lade den passenden Spotify-Song!
+            document.getElementById('spotifyPlayer').src = mood.spotify;
+        }
+
+        // Zurück zur Stimmungsauswahl! ⬅️
+        function goBack() {
+            document.getElementById('moodSelection').classList.remove('hidden');
+            document.getElementById('djPlayer').style.display = 'none';
+        }
+
+        // Kleine Überraschung: Klick irgendwo und es funkelt! ✨
+        document.body.addEventListener('click', function(e) {
+            const sparkle = document.createElement('div');
+            sparkle.innerHTML = '✨';
+            sparkle.style.position = 'fixed';
+            sparkle.style.left = e.pageX + 'px';
+            sparkle.style.top = e.pageY + 'px';
+            sparkle.style.fontSize = '2rem';
+            sparkle.style.pointerEvents = 'none';
+            sparkle.style.animation = 'sparkle 1s ease-out';
+            sparkle.style.zIndex = '9999';
+            document.body.appendChild(sparkle);
+
+            setTimeout(() => sparkle.remove(), 1000);
+        });
+
+        // Variablen für die Karten! 🗺️
+        let map = null;
+        let mapPlayer = null;
+        let marker = null;
+        let markerPlayer = null;
+        let currentWeather = null;
+
+        // Wetter auf der Karte einstellen! 🌦️✨
+        function setWeather(weatherType) {
+            currentWeather = weatherType;
+
+            // Markiere den aktiven Button!
+            document.querySelectorAll('.weather-btn').forEach(btn => {
+                btn.classList.remove('active');
+            });
+            event.target.classList.add('active');
+
+            // Lösche alte Wetter-Effekte!
+            document.getElementById('weatherOverlay').innerHTML = '';
+            document.getElementById('weatherOverlayPlayer').innerHTML = '';
+
+            // Setze die neuen Wetter-Effekte!
+            switch(weatherType) {
+                case 'sun':
+                    // Sonniger Effekt - heller Filter! ☀️
+                    createSunEffect();
+                    break;
+                case 'clouds':
+                    // Wolkiger Effekt - grauer Filter! ☁️
+                    createCloudsEffect();
+                    break;
+                case 'rain':
+                    // Regen-Animation! 🌧️
+                    createRainEffect();
+                    break;
+                case 'snow':
+                    // Schnee-Animation! ❄️
+                    createSnowEffect();
+                    break;
+            }
+        }
+
+        // Sonnen-Effekt! ☀️
+        function createSunEffect() {
+            const overlay = document.getElementById('weatherOverlay');
+            const overlayPlayer = document.getElementById('weatherOverlayPlayer');
+
+            // Warmer, sonniger Filter!
+            overlay.style.background = 'radial-gradient(circle at 80% 20%, rgba(255, 223, 0, 0.2), transparent)';
+            overlayPlayer.style.background = 'radial-gradient(circle at 80% 20%, rgba(255, 223, 0, 0.2), transparent)';
+
+            // Sonnenstrahlen!
+            for (let i = 0; i < 3; i++) {
+                const sun = document.createElement('div');
+                sun.innerHTML = '☀️';
+                sun.style.position = 'absolute';
+                sun.style.fontSize = '3rem';
+                sun.style.top = Math.random() * 30 + '%';
+                sun.style.right = Math.random() * 30 + '%';
+                sun.style.opacity = '0.3';
+                sun.style.animation = 'pulse 3s ease-in-out infinite';
+                overlay.appendChild(sun);
+                overlayPlayer.appendChild(sun.cloneNode(true));
+            }
+        }
+
+        // Wolken-Effekt! ☁️
+        function createCloudsEffect() {
+            const overlay = document.getElementById('weatherOverlay');
+            const overlayPlayer = document.getElementById('weatherOverlayPlayer');
+
+            // Grauer Filter!
+            overlay.style.background = 'rgba(150, 150, 150, 0.2)';
+            overlayPlayer.style.background = 'rgba(150, 150, 150, 0.2)';
+
+            // Wolken!
+            for (let i = 0; i < 5; i++) {
+                const cloud = document.createElement('div');
+                cloud.innerHTML = '☁️';
+                cloud.style.position = 'absolute';
+                cloud.style.fontSize = '2.5rem';
+                cloud.style.top = Math.random() * 60 + '%';
+                cloud.style.left = Math.random() * 80 + '%';
+                cloud.style.opacity = '0.5';
+                overlay.appendChild(cloud);
+                overlayPlayer.appendChild(cloud.cloneNode(true));
+            }
+        }
+
+        // Regen-Effekt! 🌧️
+        function createRainEffect() {
+            const overlay = document.getElementById('weatherOverlay');
+            const overlayPlayer = document.getElementById('weatherOverlayPlayer');
+
+            // Dunkler, regnerischer Filter!
+            overlay.style.background = 'rgba(100, 130, 160, 0.3)';
+            overlayPlayer.style.background = 'rgba(100, 130, 160, 0.3)';
+
+            // Erstelle NOCH MEHR Regentropfen für bessere Sichtbarkeit! 💧
+            for (let i = 0; i < 50; i++) { // Mehr Tropfen!
+                const rain = document.createElement('div');
+                rain.className = 'rain';
+                rain.style.left = Math.random() * 100 + '%';
+                rain.style.animationDelay = Math.random() * 1 + 's';
+                rain.style.animationDuration = Math.random() * 0.5 + 0.5 + 's';
+                overlay.appendChild(rain);
+                overlayPlayer.appendChild(rain.cloneNode(true));
+            }
+        }
+
+        // Schnee-Effekt! ❄️
+        function createSnowEffect() {
+            const overlay = document.getElementById('weatherOverlay');
+            const overlayPlayer = document.getElementById('weatherOverlayPlayer');
+
+            // Kühler, winterlicher Filter!
+            overlay.style.background = 'rgba(200, 220, 240, 0.2)';
+            overlayPlayer.style.background = 'rgba(200, 220, 240, 0.2)';
+
+            // Erstelle viele Schneeflocken!
+            for (let i = 0; i < 20; i++) {
+                const snow = document.createElement('div');
+                snow.className = 'snow';
+                snow.style.left = Math.random() * 100 + '%';
+                snow.style.animationDelay = Math.random() * 3 + 's';
+                snow.style.animationDuration = Math.random() * 2 + 2 + 's';
+                overlay.appendChild(snow);
+                overlayPlayer.appendChild(snow.cloneNode(true));
+            }
+        }
+
+        // Stadt suchen und Karte anzeigen! 🗺️✨
+        function searchLocation() {
+            const cityName = document.getElementById('locationInput').value.trim();
+
+            if (!cityName) {
+                document.getElementById('locationText').textContent = 'Bitte gib eine Stadt ein! 📍';
+                return;
+            }
+
+            // Zeige Lade-Status!
+            document.getElementById('locationText').textContent = 'Suche nach ' + cityName + '... 🔍';
+
+            // Suche die Stadt mit OpenStreetMap! 🌍
+            fetch(`https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(cityName)}`)
+                .then(response => response.json())
+                .then(data => {
+                    if (data.length === 0) {
+                        document.getElementById('locationText').textContent = 'Stadt nicht gefunden! Versuch\'s nochmal 😅';
+                        return;
+                    }
+
+                    // Nimm das erste Ergebnis!
+                    const location = data[0];
+                    const lat = parseFloat(location.lat);
+                    const lon = parseFloat(location.lon);
+                    const displayName = location.display_name;
+
+                    // Zeige den gefundenen Standort!
+                    document.getElementById('locationText').textContent = displayName;
+                    document.getElementById('locationTextPlayer').textContent = displayName;
+
+                    // Initialisiere oder update die Karte! 🗺️
+                    if (!map) {
+                        map = L.map('map').setView([lat, lon], 13);
+                        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                            attribution: '© OpenStreetMap'
+                        }).addTo(map);
+                    } else {
+                        map.setView([lat, lon], 13);
+                    }
+
+                    // Entferne alten Marker und setze neuen!
+                    if (marker) {
+                        map.removeLayer(marker);
+                    }
+                    marker = L.marker([lat, lon]).addTo(map)
+                        .bindPopup(`🎵 ${cityName}`)
+                        .openPopup();
+
+                    // Mach das gleiche für die Player-Karte!
+                    if (!mapPlayer) {
+                        mapPlayer = L.map('mapPlayer').setView([lat, lon], 13);
+                        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                            attribution: '© OpenStreetMap'
+                        }).addTo(mapPlayer);
+                    } else {
+                        mapPlayer.setView([lat, lon], 13);
+                    }
+
+                    if (markerPlayer) {
+                        mapPlayer.removeLayer(markerPlayer);
+                    }
+                    markerPlayer = L.marker([lat, lon]).addTo(mapPlayer)
+                        .bindPopup(`🎵 ${cityName}`)
+                        .openPopup();
+                })
+                .catch(error => {
+                    document.getElementById('locationText').textContent = 'Fehler beim Suchen! Versuch\'s nochmal 😅';
+                    console.error('Error:', error);
+                });
+        }
+
+        // Enter-Taste im Eingabefeld funktioniert auch! ⌨️
+        document.addEventListener('DOMContentLoaded', function() {
+            document.getElementById('locationInput').addEventListener('keypress', function(e) {
+                if (e.key === 'Enter') {
+                    searchLocation();
+                }
+            });
+
+            // Initialisiere leere Karten beim Laden! 🗺️
+            map = L.map('map').setView([51.1657, 10.4515], 6); // Deutschland als Start!
+            L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                attribution: '© OpenStreetMap'
+            }).addTo(map);
+
+            mapPlayer = L.map('mapPlayer').setView([51.1657, 10.4515], 6);
+            L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                attribution: '© OpenStreetMap'
+            }).addTo(mapPlayer);
+
+            // Generiere den QR-Code mit deiner Netlify-URL! 📱
+            new QRCode(document.getElementById("qrcode"), {
+                text: 'https://relaxed-seahorse-173041.netlify.app',
+                width: 128,
+                height: 128,
+                colorDark: "#2D2D3A",
+                colorLight: "#ffffff",
+                correctLevel: QRCode.CorrectLevel.H
+            });
+        });
+    </script>
+</body>
+</html>
